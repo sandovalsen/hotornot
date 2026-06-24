@@ -1,4 +1,4 @@
-import { loadPlaces } from '../data/places';
+import { loadPlaces, type Place } from '../data/places';
 import { generateGrid, haversineKm } from './geo';
 import { fetchForecasts } from './openMeteo';
 import { nearestPlace } from './places';
@@ -50,25 +50,43 @@ export async function runSearch(params: SearchParams): Promise<SearchResponse> {
   const cells = generateGrid(params.origin, params.radiusKm);
   const forecasts = await fetchForecasts(cells);
   const evaluated = forecasts.map((f) => toResult(f, params));
+  const places = await loadPlaces();
 
-  const matches = evaluated
+  const inRange = evaluated
     .filter((r) => r.inRange)
-    .sort((a, b) => a.distanceKm - b.distanceKm)
-    .slice(0, MAX_RESULTS);
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+  const matches = labelAndDedupe(inRange, places, MAX_RESULTS);
 
   let nearMisses: SearchResult[] = [];
   if (matches.length === 0) {
-    nearMisses = evaluated
+    const sorted = evaluated
       .slice()
-      .sort((a, b) => Math.abs(a.bandDelta) - Math.abs(b.bandDelta))
-      .slice(0, MAX_RESULTS);
-  }
-
-  // Attach place labels only to the results we actually return.
-  const places = await loadPlaces();
-  for (const r of [...matches, ...nearMisses]) {
-    r.label = nearestPlace(r.location, places);
+      .sort((a, b) => Math.abs(a.bandDelta) - Math.abs(b.bandDelta));
+    nearMisses = labelAndDedupe(sorted, places, MAX_RESULTS);
   }
 
   return { matches, nearMisses, cellsEvaluated: evaluated.length };
+}
+
+/**
+ * Label candidates (in priority order) with their nearest place, keeping only
+ * the first result for each place name — so several grid cells that resolve to
+ * the same town collapse to a single, closest result. Labels lazily, stopping
+ * once `max` unique-named results are collected.
+ */
+function labelAndDedupe(
+  sorted: SearchResult[],
+  places: Place[],
+  max: number,
+): SearchResult[] {
+  const seen = new Set<string>();
+  const out: SearchResult[] = [];
+  for (const r of sorted) {
+    if (out.length >= max) break;
+    r.label = nearestPlace(r.location, places);
+    if (seen.has(r.label.name)) continue;
+    seen.add(r.label.name);
+    out.push(r);
+  }
+  return out;
 }

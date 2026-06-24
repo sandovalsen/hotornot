@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { runSearch } from './engine/search'
 import { geocode } from './engine/geocode'
+import { loadPlaces } from './data/places'
+import { nearestPlace } from './engine/places'
 import type { LatLon, SearchResponse, SearchResult } from './engine/types'
 import './App.css'
 
@@ -12,6 +14,16 @@ type Status = 'idle' | 'locating' | 'loading' | 'done' | 'error'
 
 function mapsUrl(loc: LatLon): string {
   return `https://www.google.com/maps?q=${loc.lat.toFixed(4)},${loc.lon.toFixed(4)}`
+}
+
+// Forecasts start at the location's local "today" (timezone=auto), so the first
+// two days are Today/Tomorrow and the rest are named by weekday.
+function formatDay(dateStr: string, index: number): string {
+  if (index === 0) return 'Today'
+  if (index === 1) return 'Tomorrow'
+  return new Date(`${dateStr}T00:00:00`).toLocaleDateString(undefined, {
+    weekday: 'long',
+  })
 }
 
 function ResultCard({ r }: { r: SearchResult }) {
@@ -36,9 +48,9 @@ function ResultCard({ r }: { r: SearchResult }) {
         )}
       </div>
       <div className="days">
-        {r.days.map((d) => (
+        {r.days.map((d, i) => (
           <div className="day" key={d.date}>
-            <span className="day-date">{d.date.slice(5)}</span>
+            <span className="day-date">{formatDay(d.date, i)}</span>
             <span className="day-high">{Math.round(d.high)}°</span>
             <span className="day-low">{Math.round(d.low)}°</span>
           </div>
@@ -66,9 +78,15 @@ function App() {
     setStatus('locating')
     setError('')
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setOrigin({ lat: pos.coords.latitude, lon: pos.coords.longitude })
-        setOriginLabel('Current location')
+      async (pos) => {
+        const coords = { lat: pos.coords.latitude, lon: pos.coords.longitude }
+        setOrigin(coords)
+        try {
+          const places = await loadPlaces()
+          setOriginLabel(nearestPlace(coords, places).name)
+        } catch {
+          setOriginLabel('Current location')
+        }
         setStatus('idle')
       },
       (err) => {
