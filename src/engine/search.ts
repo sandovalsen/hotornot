@@ -1,5 +1,6 @@
 import { loadPlaces, type Place } from '../data/places';
 import { generateGrid, haversineKm } from './geo';
+import { filterToLand } from './landmask';
 import { fetchForecasts } from './openMeteo';
 import { nearestPlace } from './places';
 import type {
@@ -47,7 +48,7 @@ function toResult(forecast: CellForecast, params: SearchParams): SearchResult {
  * (SPEC.md Q7) so the screen is never empty.
  */
 export async function runSearch(params: SearchParams): Promise<SearchResponse> {
-  const cells = generateGrid(params.origin, params.radiusKm);
+  const cells = await filterToLand(generateGrid(params.origin, params.radiusKm));
   const forecasts = await fetchForecasts(cells);
   const evaluated = forecasts.map((f) => toResult(f, params));
   const places = await loadPlaces();

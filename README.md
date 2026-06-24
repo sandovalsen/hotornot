@@ -43,12 +43,27 @@ node scripts/build-places.mjs /tmp/cities1000.txt
 
 GeoNames data is licensed **CC BY 4.0** — the app must show attribution.
 
+## Land/sea mask
+
+`public/land.json` filters out grid cells over water (you can't camp on the
+sea) before any forecast is fetched. Generated from Natural Earth's 110m land
+polygons (public domain), clipped to Europe:
+
+```sh
+curl -sSL -o /tmp/ne_110m_land.geojson \
+  https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson
+node scripts/build-landmask.mjs /tmp/ne_110m_land.geojson
+```
+
 ## Known v1 flags
 
 - **Parks/natural features** are not yet in the dataset (cities1000 is populated
   places only); rural hits are labelled with the nearest town and its distance.
   Adding parks/peaks/lakes needs the larger GeoNames `allCountries` dump.
 - **GeoNames attribution** still needs to be surfaced in the UI.
+- The land mask is coarse (110m): big open water is excluded reliably, but very
+  small islands and narrow inlets may be misclassified. A finer mask (50m) is a
+  drop-in swap if needed.
 - Open-Meteo's exact per-request coordinate limit / rate quotas should be
   confirmed (affects `BATCH_SIZE`, not architecture).
 - Open-Meteo free tier is non-commercial.
