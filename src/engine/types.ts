@@ -1,0 +1,66 @@
+// Core domain types for the Hotornot matching engine.
+// See SPEC.md for the decisions these encode.
+
+export interface LatLon {
+  lat: number;
+  lon: number;
+}
+
+/** A single day's forecast extremes for a location. */
+export interface DayForecast {
+  /** ISO date (local to the location, since we request timezone=auto). */
+  date: string;
+  /** Daytime high (°C). */
+  high: number;
+  /** Overnight low (°C). */
+  low: number;
+}
+
+/** Forecast for one grid cell over the now+3 window. */
+export interface CellForecast {
+  location: LatLon;
+  days: DayForecast[];
+  /** When we fetched this (epoch ms) — used for cache invalidation. */
+  fetchedAt: number;
+}
+
+export interface SearchParams {
+  origin: LatLon;
+  radiusKm: number;
+  /** Desired temperature band, inclusive, in °C. */
+  tempMin: number;
+  tempMax: number;
+}
+
+/** A place label attached to a result for display (see Q8). */
+export interface PlaceLabel {
+  name: string;
+  /** Straight-line distance from the grid hit to this named place (km). */
+  distanceKm: number;
+}
+
+export interface SearchResult {
+  location: LatLon;
+  /** Straight-line distance from the user's origin (km) — the primary sort key. */
+  distanceKm: number;
+  /** Mean daytime high over the window (°C) — the value matched against the band. */
+  avgDaytimeHigh: number;
+  days: DayForecast[];
+  label: PlaceLabel;
+  /** True for in-range matches, false for near-misses. */
+  inRange: boolean;
+  /**
+   * Signed °C distance from the desired band:
+   * 0 when in range, negative when colder than tempMin, positive when hotter than tempMax.
+   */
+  bandDelta: number;
+}
+
+export interface SearchResponse {
+  /** In-range matches, sorted by distance from origin. */
+  matches: SearchResult[];
+  /** Near-misses (only populated when there are no matches), sorted by band closeness. */
+  nearMisses: SearchResult[];
+  /** Number of grid cells evaluated — useful for diagnostics/UI. */
+  cellsEvaluated: number;
+}

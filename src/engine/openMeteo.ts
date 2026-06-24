@@ -1,0 +1,124 @@
+import type { CellForecast, DayForecast, LatLon } from './types';
+
+const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+
+/** now + next 3 days = 4 days. See SPEC.md. */
+const FORECAST_DAYS = 4;
+
+/**
+ * Max coordinates per request. FLAG (SPEC.md): confirm Open-Meteo's exact
+ * per-request coordinate limit; this is a conservative value, not architecture.
+ */
+const BATCH_SIZE = 100;
+
+/**
+ * Cell forecasts are cached and reused (radius expansion, repeat searches).
+ * Forecasts refresh a few times a day; a 1-hour TTL keeps us well within
+ * Open-Meteo's quota without serving stale data.
+ */
+const CACHE_TTL_MS = 60 * 60 * 1000;
+const CACHE_PREFIX = 'hotornot.cell.';
+
+interface OpenMeteoDaily {
+  time: string[];
+  temperature_2m_max: number[];
+  temperature_2m_min: number[];
+}
+
+interface OpenMeteoEntry {
+  latitude: number;
+  longitude: number;
+  daily: OpenMeteoDaily;
+}
+
+const cacheKey = (c: LatLon): string =>
+  `${CACHE_PREFIX}${c.lat.toFixed(4)},${c.lon.toFixed(4)}`;
+
+function readCache(cell: LatLon): CellForecast | null {
+  try {
+    const raw = localStorage.getItem(cacheKey(cell));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CellForecast;
+    if (Date.now() - parsed.fetchedAt > CACHE_TTL_MS) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(forecast: CellForecast): void {
+  try {
+    localStorage.setItem(cacheKey(forecast.location), JSON.stringify(forecast));
+  } catch {
+    // Storage full or unavailable — caching is best-effort.
+  }
+}
+
+function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(items.slice(i, i + size));
+  }
+  return out;
+}
+
+function toDays(daily: OpenMeteoDaily): DayForecast[] {
+  return daily.time.map((date, i) => ({
+    date,
+    high: daily.temperature_2m_max[i],
+    low: daily.temperature_2m_min[i],
+  }));
+}
+
+async function fetchBatch(cells: LatLon[]): Promise<CellForecast[]> {
+  const params = new URLSearchParams({
+    latitude: cells.map((c) => c.lat).join(','),
+    longitude: cells.map((c) => c.lon).join(','),
+    daily: 'temperature_2m_max,temperature_2m_min',
+    forecast_days: String(FORECAST_DAYS),
+    timezone: 'auto',
+  });
+
+  const res = await fetch(`${FORECAST_URL}?${params.toString()}`);
+  if (!res.ok) {
+    throw new Error(`Open-Meteo request failed: ${res.status} ${res.statusText}`);
+  }
+  const json: unknown = await res.json();
+  // Multi-coordinate requests return an array; a single coordinate returns an object.
+  const entries = (Array.isArray(json) ? json : [json]) as OpenMeteoEntry[];
+  const fetchedAt = Date.now();
+
+  // Map results back to the requested cells by index (preserve our cell coords
+  // for distance ranking rather than the model-snapped coords Open-Meteo returns).
+  return entries.map((entry, i) => ({
+    location: cells[i] ?? { lat: entry.latitude, lon: entry.longitude },
+    days: toDays(entry.daily),
+    fetchedAt,
+  }));
+}
+
+/**
+ * Fetch forecasts for every cell, serving cached cells where possible and
+ * batching the rest into multi-coordinate requests.
+ */
+export async function fetchForecasts(cells: LatLon[]): Promise<CellForecast[]> {
+  const results: CellForecast[] = [];
+  const toFetch: LatLon[] = [];
+
+  for (const cell of cells) {
+    const cached = readCache(cell);
+    if (cached) results.push(cached);
+    else toFetch.push(cell);
+  }
+
+  const batches = chunk(toFetch, BATCH_SIZE);
+  const fetched = await Promise.all(batches.map(fetchBatch));
+  for (const batch of fetched) {
+    for (const forecast of batch) {
+      writeCache(forecast);
+      results.push(forecast);
+    }
+  }
+
+  return results;
+}
