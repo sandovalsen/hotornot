@@ -12,6 +12,9 @@ import type {
 /** Top-N results returned to the UI. */
 const MAX_RESULTS = 20;
 
+/** A day counts as dry below this much precipitation (mm). Tunable. */
+const DRY_MAX_MM_PER_DAY = 2;
+
 const mean = (xs: number[]): number =>
   xs.reduce((sum, x) => sum + x, 0) / xs.length;
 
@@ -65,14 +68,20 @@ export async function runSearch(params: SearchParams): Promise<SearchResponse> {
     if (place) evaluated.push(toResult(f, place, params));
   }
 
-  const matches = evaluated
+  // The dry filter (when enabled) forms the working pool: temperature matching
+  // and near-miss ranking both happen within places that stay dry all window.
+  const isDry = (r: SearchResult): boolean =>
+    r.days.every((d) => d.precip < DRY_MAX_MM_PER_DAY);
+  const pool = params.dryOnly ? evaluated.filter(isDry) : evaluated;
+
+  const matches = pool
     .filter((r) => r.inRange)
     .sort((a, b) => a.distanceKm - b.distanceKm)
     .slice(0, MAX_RESULTS);
 
   let nearMisses: SearchResult[] = [];
   if (matches.length === 0) {
-    nearMisses = evaluated
+    nearMisses = pool
       .slice()
       .sort((a, b) => Math.abs(a.bandDelta) - Math.abs(b.bandDelta))
       .slice(0, MAX_RESULTS);

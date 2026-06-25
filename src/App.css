@@ -183,6 +183,22 @@ button:disabled {
 .day-low {
   color: var(--muted);
 }
+.day-precip {
+  color: #4a90d9;
+  font-size: 0.72rem;
+}
+
+.dry-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.dry-toggle input {
+  width: 1.1rem;
+  height: 1.1rem;
+}
 
 .maps {
   display: inline-block;

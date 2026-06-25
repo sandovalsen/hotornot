@@ -14,6 +14,8 @@ export interface DayForecast {
   high: number;
   /** Overnight low (°C). */
   low: number;
+  /** Total precipitation (mm). */
+  precip: number;
 }
 
 /** Forecast for one grid cell over the now+3 window. */
@@ -30,6 +32,8 @@ export interface SearchParams {
   /** Desired temperature band, inclusive, in °C. */
   tempMin: number;
   tempMax: number;
+  /** When true, keep only places that stay dry every day of the window. */
+  dryOnly: boolean;
 }
 
 /** A place label attached to a result for display (see Q8). */

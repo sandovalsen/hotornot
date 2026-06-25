@@ -17,12 +17,14 @@ const BATCH_SIZE = 100;
  * Open-Meteo's quota without serving stale data.
  */
 const CACHE_TTL_MS = 60 * 60 * 1000;
-const CACHE_PREFIX = 'hotornot.cell.';
+// Bump the version suffix when the cached shape changes (v2 adds precipitation).
+const CACHE_PREFIX = 'hotornot.cell.v2.';
 
 interface OpenMeteoDaily {
   time: string[];
   temperature_2m_max: number[];
   temperature_2m_min: number[];
+  precipitation_sum: number[];
 }
 
 interface OpenMeteoEntry {
@@ -67,6 +69,7 @@ function toDays(daily: OpenMeteoDaily): DayForecast[] {
     date,
     high: daily.temperature_2m_max[i],
     low: daily.temperature_2m_min[i],
+    precip: daily.precipitation_sum[i],
   }));
 }
 
@@ -74,7 +77,7 @@ async function fetchBatch(cells: LatLon[]): Promise<CellForecast[]> {
   const params = new URLSearchParams({
     latitude: cells.map((c) => c.lat).join(','),
     longitude: cells.map((c) => c.lon).join(','),
-    daily: 'temperature_2m_max,temperature_2m_min',
+    daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum',
     forecast_days: String(FORECAST_DAYS),
     timezone: 'auto',
   });

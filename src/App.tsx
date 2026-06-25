@@ -49,6 +49,7 @@ function ResultCard({ r }: { r: SearchResult }) {
             <span className="day-date">{formatDay(d.date, i)}</span>
             <span className="day-high">{Math.round(d.high)}°</span>
             <span className="day-low">{Math.round(d.low)}°</span>
+            <span className="day-precip">{d.precip.toFixed(1)}mm</span>
           </div>
         ))}
       </div>
@@ -66,6 +67,7 @@ function App() {
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM)
   const [tempMin, setTempMin] = useState<number | ''>(15)
   const [tempMax, setTempMax] = useState<number | ''>(22)
+  const [dryOnly, setDryOnly] = useState(false)
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
   const [response, setResponse] = useState<SearchResponse | null>(null)
@@ -116,7 +118,7 @@ function App() {
     setStatus('loading')
     setError('')
     try {
-      const res = await runSearch({ origin, radiusKm: radius, tempMin, tempMax })
+      const res = await runSearch({ origin, radiusKm: radius, tempMin, tempMax, dryOnly })
       setResponse(res)
       setStatus('done')
     } catch (e) {
@@ -207,6 +209,15 @@ function App() {
             />
           </label>
         </div>
+
+        <label className="dry-toggle">
+          <input
+            type="checkbox"
+            checked={dryOnly}
+            onChange={(e) => setDryOnly(e.target.checked)}
+          />
+          Dry only (no significant rain)
+        </label>
 
         <button
           type="button"
