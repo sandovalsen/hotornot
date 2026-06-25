@@ -21,7 +21,8 @@ function mapsUrl(loc: LatLon): string {
 function formatDay(dateStr: string, index: number): string {
   if (index === 0) return 'Today'
   if (index === 1) return 'Tomorrow'
-  return new Date(`${dateStr}T00:00:00`).toLocaleDateString(undefined, {
+  // Pinned to English so weekdays match the hardcoded Today/Tomorrow labels.
+  return new Date(`${dateStr}T00:00:00`).toLocaleDateString('en-GB', {
     weekday: 'long',
   })
 }
@@ -68,8 +69,8 @@ function App() {
   const [originLabel, setOriginLabel] = useState('')
   const [manualQuery, setManualQuery] = useState('')
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM)
-  const [tempMin, setTempMin] = useState(15)
-  const [tempMax, setTempMax] = useState(22)
+  const [tempMin, setTempMin] = useState<number | ''>(15)
+  const [tempMax, setTempMax] = useState<number | ''>(22)
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
   const [response, setResponse] = useState<SearchResponse | null>(null)
@@ -116,7 +117,7 @@ function App() {
   }
 
   async function search(radius: number) {
-    if (!origin) return
+    if (!origin || tempMin === '' || tempMax === '') return
     setStatus('loading')
     setError('')
     try {
@@ -140,6 +141,9 @@ function App() {
     setRadiusKm(next)
     void search(next)
   }
+
+  const rangeReady = tempMin !== '' && tempMax !== '' && tempMin <= tempMax
+  const rangeInverted = tempMin !== '' && tempMax !== '' && tempMin > tempMax
 
   return (
     <main className="app">
@@ -178,7 +182,9 @@ function App() {
             <input
               type="number"
               value={tempMin}
-              onChange={(e) => setTempMin(Number(e.target.value))}
+              onChange={(e) =>
+                setTempMin(e.target.value === '' ? '' : Number(e.target.value))
+              }
             />
           </label>
           <label>
@@ -186,7 +192,9 @@ function App() {
             <input
               type="number"
               value={tempMax}
-              onChange={(e) => setTempMax(Number(e.target.value))}
+              onChange={(e) =>
+                setTempMax(e.target.value === '' ? '' : Number(e.target.value))
+              }
             />
           </label>
         </div>
@@ -208,12 +216,12 @@ function App() {
         <button
           type="button"
           className="go"
-          disabled={!origin || status === 'loading' || tempMin > tempMax}
+          disabled={!origin || status === 'loading' || !rangeReady}
           onClick={() => void search(radiusKm)}
         >
           {status === 'loading' ? 'Searching…' : 'Find matches'}
         </button>
-        {tempMin > tempMax && <p className="warn">Min must be ≤ max.</p>}
+        {rangeInverted && <p className="warn">Min must be ≤ max.</p>}
       </section>
 
       {error && <p className="error">{error}</p>}
