@@ -259,7 +259,7 @@ function App() {
               </ul>
             </>
           )}
-          <p className="diag">{response.cellsEvaluated} grid cells evaluated</p>
+          <p className="diag">{response.cellsEvaluated} towns checked</p>
         </section>
       )}
     </main>
