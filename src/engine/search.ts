@@ -1,8 +1,7 @@
 import { loadPlaces, type Place } from '../data/places';
-import { generateGrid, haversineKm } from './geo';
-import { filterToLand } from './landmask';
+import { selectCandidates } from './binning';
+import { haversineKm } from './geo';
 import { fetchForecasts } from './openMeteo';
-import { nearestPlace } from './places';
 import type {
   CellForecast,
   SearchParams,
@@ -10,7 +9,7 @@ import type {
   SearchResult,
 } from './types';
 
-/** Top-N results returned to the UI (SPEC.md: 10–20). */
+/** Top-N results returned to the UI. */
 const MAX_RESULTS = 20;
 
 const mean = (xs: number[]): number =>
@@ -26,68 +25,58 @@ function bandDelta(value: number, min: number, max: number): number {
   return 0;
 }
 
-/** Build a display result for one cell (label attached lazily by the caller). */
-function toResult(forecast: CellForecast, params: SearchParams): SearchResult {
+const coordKey = (lat: number, lon: number): string =>
+  `${lat.toFixed(4)},${lon.toFixed(4)}`;
+
+/** Build a display result by joining a forecast back to its town. */
+function toResult(forecast: CellForecast, place: Place, params: SearchParams): SearchResult {
   const avgDaytimeHigh = mean(forecast.days.map((d) => d.high));
   const delta = bandDelta(avgDaytimeHigh, params.tempMin, params.tempMax);
   return {
-    location: forecast.location,
-    distanceKm: haversineKm(params.origin, forecast.location),
+    location: { lat: place.lat, lon: place.lon },
+    name: place.name,
+    country: place.country,
+    distanceKm: haversineKm(params.origin, place),
     avgDaytimeHigh,
     days: forecast.days,
-    label: { name: '', distanceKm: 0 }, // filled in for returned results only
     inRange: delta === 0,
     bandDelta: delta,
   };
 }
 
 /**
- * Run a search: build the grid, fetch & cache forecasts, then rank.
- * Matches are in-range cells sorted by distance. If there are none, we fall
- * back to near-misses sorted by how close their temperature is to the band
- * (SPEC.md Q7) so the screen is never empty.
+ * Run a search: pick one representative town per spatial cell within the
+ * radius, fetch & cache their forecasts, then rank. Matches are in-range towns
+ * sorted by distance. If there are none, fall back to near-misses sorted by how
+ * close their temperature is to the band so the screen is never empty.
  */
 export async function runSearch(params: SearchParams): Promise<SearchResponse> {
-  const cells = await filterToLand(generateGrid(params.origin, params.radiusKm));
-  const forecasts = await fetchForecasts(cells);
-  const evaluated = forecasts.map((f) => toResult(f, params));
   const places = await loadPlaces();
+  const candidates = selectCandidates(params.origin, params.radiusKm, places);
+  const byCoord = new Map(candidates.map((p) => [coordKey(p.lat, p.lon), p]));
 
-  const inRange = evaluated
+  const forecasts = await fetchForecasts(
+    candidates.map((p) => ({ lat: p.lat, lon: p.lon })),
+  );
+
+  const evaluated: SearchResult[] = [];
+  for (const f of forecasts) {
+    const place = byCoord.get(coordKey(f.location.lat, f.location.lon));
+    if (place) evaluated.push(toResult(f, place, params));
+  }
+
+  const matches = evaluated
     .filter((r) => r.inRange)
-    .sort((a, b) => a.distanceKm - b.distanceKm);
-  const matches = labelAndDedupe(inRange, places, MAX_RESULTS);
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, MAX_RESULTS);
 
   let nearMisses: SearchResult[] = [];
   if (matches.length === 0) {
-    const sorted = evaluated
+    nearMisses = evaluated
       .slice()
-      .sort((a, b) => Math.abs(a.bandDelta) - Math.abs(b.bandDelta));
-    nearMisses = labelAndDedupe(sorted, places, MAX_RESULTS);
+      .sort((a, b) => Math.abs(a.bandDelta) - Math.abs(b.bandDelta))
+      .slice(0, MAX_RESULTS);
   }
 
   return { matches, nearMisses, cellsEvaluated: evaluated.length };
-}
-
-/**
- * Label candidates (in priority order) with their nearest place, keeping only
- * the first result for each place name — so several grid cells that resolve to
- * the same town collapse to a single, closest result. Labels lazily, stopping
- * once `max` unique-named results are collected.
- */
-function labelAndDedupe(
-  sorted: SearchResult[],
-  places: Place[],
-  max: number,
-): SearchResult[] {
-  const seen = new Set<string>();
-  const out: SearchResult[] = [];
-  for (const r of sorted) {
-    if (out.length >= max) break;
-    r.label = nearestPlace(r.location, places);
-    if (seen.has(r.label.name)) continue;
-    seen.add(r.label.name);
-    out.push(r);
-  }
-  return out;
 }

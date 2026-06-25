@@ -41,12 +41,15 @@ export interface PlaceLabel {
 
 export interface SearchResult {
   location: LatLon;
+  /** Name of the town this result represents. */
+  name: string;
+  /** ISO-3166 alpha-2 country code, for the tourist-info search link. */
+  country: string;
   /** Straight-line distance from the user's origin (km) — the primary sort key. */
   distanceKm: number;
   /** Mean daytime high over the window (°C) — the value matched against the band. */
   avgDaytimeHigh: number;
   days: DayForecast[];
-  label: PlaceLabel;
   /** True for in-range matches, false for near-misses. */
   inRange: boolean;
   /**

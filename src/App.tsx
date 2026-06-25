@@ -31,7 +31,7 @@ function ResultCard({ r }: { r: SearchResult }) {
   return (
     <li className="card">
       <div className="card-head">
-        <span className="place">{r.label.name}</span>
+        <span className="place">{r.name}</span>
         <span className="dist">{Math.round(r.distanceKm)} km away</span>
       </div>
       <div className="card-sub">
@@ -40,11 +40,6 @@ function ResultCard({ r }: { r: SearchResult }) {
           <span className="delta">
             {r.bandDelta > 0 ? '+' : ''}
             {r.bandDelta.toFixed(1)}°C from your range
-          </span>
-        )}
-        {r.label.distanceKm >= 15 && (
-          <span className="label-dist">
-            nearest named place {Math.round(r.label.distanceKm)} km off
           </span>
         )}
       </div>

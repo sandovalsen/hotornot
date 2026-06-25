@@ -1,11 +1,11 @@
 // Processes the GeoNames cities1000 dump into a compact European places asset.
 // Usage: node scripts/build-places.mjs /tmp/cities1000.txt
 //
-// Output: public/places-eu.json — array of [name, lat, lon, kindCode] tuples.
-//   kindCode: 0 = town, 1 = city.
-// NOTE: cities1000 contains only populated places. Park/natural features
-// (GeoNames feature classes L/T) require the much larger allCountries dump and
-// remain a follow-up (see SPEC.md).
+// Output: public/places-eu.json — array of [name, lat, lon, population, country]
+//   tuples. Population drives v2 spatial binning (most-populous town per cell);
+//   country seeds the "visit <town>, <country>" tourist-info search link.
+// NOTE: many real towns have population 0 in GeoNames (missing data, not empty);
+// v2 deliberately does NOT filter by a population floor.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -31,7 +31,6 @@ for (const line of rows) {
   const name = f[1];
   const lat = Number(f[4]);
   const lon = Number(f[5]);
-  const featureCode = f[7];
   const country = f[8];
   const population = Number(f[14]) || 0;
 
@@ -39,13 +38,12 @@ for (const line of rows) {
   if (lat < BBOX.latMin || lat > BBOX.latMax) continue;
   if (lon < BBOX.lonMin || lon > BBOX.lonMax) continue;
 
-  const isCity =
-    featureCode === 'PPLC' || featureCode === 'PPLA' || population >= 50000;
   out.push([
     name,
     Math.round(lat * 1e4) / 1e4,
     Math.round(lon * 1e4) / 1e4,
-    isCity ? 1 : 0,
+    population,
+    country,
   ]);
 }
 
