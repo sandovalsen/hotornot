@@ -26,10 +26,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Pages serves project sites at a lowercased path, so lowercase the repo
+      # name for the base path to avoid case-sensitive asset 404s.
+      - name: Compute base path
+        run: echo "PAGES_BASE=/$(echo '${{ github.event.repository.name }}' | tr 'A-Z' 'a-z')/" >> "$GITHUB_ENV"
       - run: npm run build
-        env:
-          # Serve assets under /<repo>/ to match the Pages project URL.
-          PAGES_BASE: /${{ github.event.repository.name }}/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
