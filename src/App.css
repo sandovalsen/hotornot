@@ -260,3 +260,15 @@ button:disabled {
   text-align: center;
   margin-top: 1rem;
 }
+
+.attribution {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.attribution a {
+  color: var(--accent);
+}

@@ -340,6 +340,18 @@ function App() {
           <p className="diag">{response.cellsEvaluated} towns checked</p>
         </section>
       )}
+
+      <footer className="attribution">
+        Weather by{' '}
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+          Open-Meteo
+        </a>{' '}
+        (CC BY 4.0). Place data ©{' '}
+        <a href="https://www.geonames.org/" target="_blank" rel="noreferrer">
+          GeoNames
+        </a>{' '}
+        (CC BY 4.0).
+      </footer>
     </main>
   )
 }
