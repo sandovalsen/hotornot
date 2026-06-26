@@ -94,10 +94,15 @@ header h1 {
   font-size: 0.85rem;
   color: var(--muted);
   flex: 1;
+  /* Allow the flex item to shrink below the input's intrinsic width so the
+     fields scale to the screen instead of overflowing on mobile. */
+  min-width: 0;
 }
 
 input[type='number'],
 input[type='text'] {
+  /* Full-width within the (now shrinkable) flex parent; box-sizing is global. */
+  width: 100%;
   padding: 0.5rem;
   border: 1px solid var(--border);
   border-radius: 8px;
