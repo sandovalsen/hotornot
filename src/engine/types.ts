@@ -16,6 +16,8 @@ export interface DayForecast {
   low: number;
   /** Total precipitation (mm). */
   precip: number;
+  /** Mean cloud cover (%). */
+  cloud: number;
 }
 
 /** Forecast for one grid cell over the now+3 window. */
@@ -34,6 +36,8 @@ export interface SearchParams {
   tempMax: number;
   /** When true, keep only places that stay dry every day of the window. */
   dryOnly: boolean;
+  /** When true, keep only places that stay sunny (low cloud) every day. */
+  sunnyOnly: boolean;
 }
 
 /** A place label attached to a result for display (see Q8). */

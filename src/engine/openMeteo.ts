@@ -17,14 +17,15 @@ const BATCH_SIZE = 100;
  * Open-Meteo's quota without serving stale data.
  */
 const CACHE_TTL_MS = 60 * 60 * 1000;
-// Bump the version suffix when the cached shape changes (v2 adds precipitation).
-const CACHE_PREFIX = 'hotornot.cell.v2.';
+// Bump the version suffix when the cached shape changes (v3 adds cloud cover).
+const CACHE_PREFIX = 'hotornot.cell.v3.';
 
 interface OpenMeteoDaily {
   time: string[];
   temperature_2m_max: number[];
   temperature_2m_min: number[];
   precipitation_sum: number[];
+  cloud_cover_mean: number[];
 }
 
 interface OpenMeteoEntry {
@@ -70,19 +71,45 @@ function toDays(daily: OpenMeteoDaily): DayForecast[] {
     high: daily.temperature_2m_max[i],
     low: daily.temperature_2m_min[i],
     precip: daily.precipitation_sum[i],
+    cloud: daily.cloud_cover_mean[i],
   }));
 }
 
-async function fetchBatch(cells: LatLon[]): Promise<CellForecast[]> {
+/** Max retries when Open-Meteo rate-limits us (HTTP 429). */
+const MAX_RETRIES = 3;
+
+const sleep = (ms: number): Promise<void> =>
+  new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Friendly message shown when we're still throttled after retries. */
+const RATE_LIMIT_MESSAGE =
+  'Open-Meteo is rate-limiting requests right now. Please wait a minute and try again.';
+
+async function fetchBatch(
+  cells: LatLon[],
+  attempt = 0,
+): Promise<CellForecast[]> {
   const params = new URLSearchParams({
     latitude: cells.map((c) => c.lat).join(','),
     longitude: cells.map((c) => c.lon).join(','),
-    daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum',
+    daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,cloud_cover_mean',
     forecast_days: String(FORECAST_DAYS),
     timezone: 'auto',
   });
 
   const res = await fetch(`${FORECAST_URL}?${params.toString()}`);
+
+  if (res.status === 429) {
+    if (attempt >= MAX_RETRIES) throw new Error(RATE_LIMIT_MESSAGE);
+    // Honour Retry-After when present, else exponential backoff with jitter.
+    const retryAfter = Number(res.headers.get('Retry-After'));
+    const waitMs = Number.isFinite(retryAfter) && retryAfter > 0
+      ? retryAfter * 1000
+      : 1000 * 2 ** attempt + Math.random() * 500;
+    await sleep(waitMs);
+    return fetchBatch(cells, attempt + 1);
+  }
+
   if (!res.ok) {
     throw new Error(`Open-Meteo request failed: ${res.status} ${res.statusText}`);
   }
@@ -114,10 +141,12 @@ export async function fetchForecasts(cells: LatLon[]): Promise<CellForecast[]> {
     else toFetch.push(cell);
   }
 
-  const batches = chunk(toFetch, BATCH_SIZE);
-  const fetched = await Promise.all(batches.map(fetchBatch));
-  for (const batch of fetched) {
-    for (const forecast of batch) {
+  // Sequential, not Promise.all: avoids bursting every batch at once (which
+  // trips Open-Meteo's per-minute limit) and lets a 429 backoff on one batch
+  // naturally throttle the rest.
+  for (const batch of chunk(toFetch, BATCH_SIZE)) {
+    const forecasts = await fetchBatch(batch);
+    for (const forecast of forecasts) {
       writeCache(forecast);
       results.push(forecast);
     }

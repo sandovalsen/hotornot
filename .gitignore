@@ -10,6 +10,9 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+
+# Local preview config (machine-specific absolute paths)
+.claude/launch.json
 *.local
 
 # Editor directories and files

@@ -5,11 +5,12 @@ import type { LatLon } from './types';
 const KM_PER_DEG_LAT = 111;
 
 /**
- * Cell size for spatial binning (~22 km). The search radius is divided into a
+ * Cell size for spatial binning (~30 km). The search radius is divided into a
  * lattice of cells of roughly this size; each occupied cell contributes one
- * representative place. See SPEC v2.
+ * representative place. Larger cells mean fewer candidate towns per search,
+ * which keeps us well under Open-Meteo's rate limits. See SPEC v2.
  */
-export const CELL_SIZE_KM = 22;
+export const CELL_SIZE_KM = 30;
 
 /**
  * Pick the search candidates: of all places within `radiusKm` of `origin`,

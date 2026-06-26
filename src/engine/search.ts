@@ -15,6 +15,17 @@ const MAX_RESULTS = 20;
 /** A day counts as dry below this much precipitation (mm). Tunable. */
 const DRY_MAX_MM_PER_DAY = 2;
 
+/** A day counts as sunny below this mean cloud cover (%). Tunable. */
+const SUNNY_MAX_CLOUD_PCT = 40;
+
+/**
+ * The dry/sunny filters only consider the near term (today + tomorrow), not the
+ * whole window. Near-term forecasts are more reliable and are what a camper acts
+ * on, and it stops a distant day-3/4 storm from excluding otherwise-perfect
+ * spots. Temperature still matches over the full window.
+ */
+const FILTER_DAYS = 2;
+
 const mean = (xs: number[]): number =>
   xs.reduce((sum, x) => sum + x, 0) / xs.length;
 
@@ -68,11 +79,16 @@ export async function runSearch(params: SearchParams): Promise<SearchResponse> {
     if (place) evaluated.push(toResult(f, place, params));
   }
 
-  // The dry filter (when enabled) forms the working pool: temperature matching
-  // and near-miss ranking both happen within places that stay dry all window.
-  const isDry = (r: SearchResult): boolean =>
-    r.days.every((d) => d.precip < DRY_MAX_MM_PER_DAY);
-  const pool = params.dryOnly ? evaluated.filter(isDry) : evaluated;
+  // The weather filters (when enabled) form the working pool: temperature
+  // matching and near-miss ranking both happen within the filtered places.
+  const passes = (r: SearchResult): boolean => {
+    const days = r.days.slice(0, FILTER_DAYS);
+    return (
+      (!params.dryOnly || days.every((d) => d.precip < DRY_MAX_MM_PER_DAY)) &&
+      (!params.sunnyOnly || days.every((d) => d.cloud < SUNNY_MAX_CLOUD_PCT))
+    );
+  };
+  const pool = evaluated.filter(passes);
 
   const matches = pool
     .filter((r) => r.inRange)

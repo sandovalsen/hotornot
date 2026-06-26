@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { runSearch } from './engine/search'
-import { geocode } from './engine/geocode'
+import { geocode, type GeocodeResult } from './engine/geocode'
 import { loadPlaces } from './data/places'
 import { nearestPlace } from './engine/places'
 import type { LatLon, SearchResponse, SearchResult } from './engine/types'
@@ -67,7 +67,10 @@ function App() {
   const [radiusKm, setRadiusKm] = useState(DEFAULT_RADIUS_KM)
   const [tempMin, setTempMin] = useState<number | ''>(15)
   const [tempMax, setTempMax] = useState<number | ''>(22)
-  const [dryOnly, setDryOnly] = useState(false)
+  const [dryOnly, setDryOnly] = useState(true)
+  const [sunnyOnly, setSunnyOnly] = useState(true)
+  const [showOptions, setShowOptions] = useState(false)
+  const [geoOptions, setGeoOptions] = useState<GeocodeResult[]>([])
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
   const [response, setResponse] = useState<SearchResponse | null>(null)
@@ -94,17 +97,27 @@ function App() {
     )
   }
 
+  function chooseOrigin(hit: GeocodeResult) {
+    setOrigin({ lat: hit.lat, lon: hit.lon })
+    setOriginLabel(hit.label)
+    setGeoOptions([])
+    setManualQuery('')
+  }
+
   async function useManualOrigin() {
     if (!manualQuery.trim()) return
     setStatus('locating')
     setError('')
+    setGeoOptions([])
     try {
-      const hit = await geocode(manualQuery.trim())
-      if (!hit) {
+      const hits = await geocode(manualQuery.trim())
+      if (hits.length === 0) {
         setError(`No place found for "${manualQuery}".`)
+      } else if (hits.length === 1) {
+        chooseOrigin(hits[0])
       } else {
-        setOrigin({ lat: hit.lat, lon: hit.lon })
-        setOriginLabel(hit.label)
+        // Ambiguous name — let the user pick.
+        setGeoOptions(hits)
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Geocoding failed.')
@@ -118,7 +131,7 @@ function App() {
     setStatus('loading')
     setError('')
     try {
-      const res = await runSearch({ origin, radiusKm: radius, tempMin, tempMax, dryOnly })
+      const res = await runSearch({ origin, radiusKm: radius, tempMin, tempMax, dryOnly, sunnyOnly })
       setResponse(res)
       setStatus('done')
     } catch (e) {
@@ -171,6 +184,17 @@ function App() {
               Set
             </button>
           </div>
+          {geoOptions.length > 1 && (
+            <ul className="geo-options">
+              {geoOptions.map((opt) => (
+                <li key={`${opt.lat},${opt.lon}`}>
+                  <button type="button" onClick={() => chooseOrigin(opt)}>
+                    {opt.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         <div className="range">
@@ -196,28 +220,50 @@ function App() {
           </label>
         </div>
 
-        <div className="radius">
-          <label>
-            Radius: {radiusKm} km
-            <input
-              type="range"
-              min={RADIUS_STEP_KM}
-              max={MAX_RADIUS_KM}
-              step={RADIUS_STEP_KM}
-              value={radiusKm}
-              onChange={(e) => setRadiusKm(Number(e.target.value))}
-            />
-          </label>
-        </div>
+        <button
+          type="button"
+          className="options-toggle"
+          aria-expanded={showOptions}
+          onClick={() => setShowOptions((v) => !v)}
+        >
+          {showOptions ? '▾' : '▸'} Options
+        </button>
 
-        <label className="dry-toggle">
-          <input
-            type="checkbox"
-            checked={dryOnly}
-            onChange={(e) => setDryOnly(e.target.checked)}
-          />
-          Dry only (no significant rain)
-        </label>
+        {showOptions && (
+          <div className="options-panel">
+            <div className="radius">
+              <label>
+                Radius: {radiusKm} km
+                <input
+                  type="range"
+                  min={RADIUS_STEP_KM}
+                  max={MAX_RADIUS_KM}
+                  step={RADIUS_STEP_KM}
+                  value={radiusKm}
+                  onChange={(e) => setRadiusKm(Number(e.target.value))}
+                />
+              </label>
+            </div>
+
+            <label className="check-toggle">
+              <input
+                type="checkbox"
+                checked={dryOnly}
+                onChange={(e) => setDryOnly(e.target.checked)}
+              />
+              Dry only (no significant rain)
+            </label>
+
+            <label className="check-toggle">
+              <input
+                type="checkbox"
+                checked={sunnyOnly}
+                onChange={(e) => setSunnyOnly(e.target.checked)}
+              />
+              Sunny only (not overcast)
+            </label>
+          </div>
+        )}
 
         <button
           type="button"
@@ -234,7 +280,21 @@ function App() {
 
       {status === 'done' && response && (
         <section className="results">
-          {response.matches.length > 0 ? (
+          {response.cellsEvaluated === 0 ? (
+            <>
+              <h2>No towns within {radiusKm} km</h2>
+              <p className="empty-note">
+                Hotornot covers mainland Europe. There are no towns to drive to
+                within range of here — try a location in Europe{' '}
+                {radiusKm < MAX_RADIUS_KM ? 'or a larger radius' : ''}.
+              </p>
+              {canExpand && (
+                <button type="button" className="expand" onClick={expandRadius}>
+                  Expand to {Math.min(radiusKm + RADIUS_STEP_KM, MAX_RADIUS_KM)} km
+                </button>
+              )}
+            </>
+          ) : response.matches.length > 0 ? (
             <>
               <h2>{response.matches.length} matches</h2>
               <ul className="cards">
@@ -242,6 +302,24 @@ function App() {
                   <ResultCard key={`${r.location.lat},${r.location.lon}`} r={r} />
                 ))}
               </ul>
+            </>
+          ) : response.nearMisses.length === 0 ? (
+            <>
+              <h2>No {[dryOnly && 'dry', sunnyOnly && 'sunny'].filter(Boolean).join(' & ')} spots within {radiusKm} km</h2>
+              <p className="empty-note">
+                Nothing here matches your weather filters. Loosen them in Options,
+                or widen the search.
+              </p>
+              <div className="empty-actions">
+                <button type="button" onClick={() => setShowOptions(true)}>
+                  Adjust filters
+                </button>
+                {canExpand && (
+                  <button type="button" className="expand" onClick={expandRadius}>
+                    Expand to {Math.min(radiusKm + RADIUS_STEP_KM, MAX_RADIUS_KM)} km
+                  </button>
+                )}
+              </div>
             </>
           ) : (
             <>

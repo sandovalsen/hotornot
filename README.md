@@ -13,7 +13,7 @@ directly from the client.
 
 ## How it works (v2)
 
-1. **Candidates** — spatial binning: the search radius is divided into ~22km
+1. **Candidates** — spatial binning: the search radius is divided into ~30km
    cells and the most-populous town in each cell is kept (`engine/binning.ts`).
    This gives even coverage of the whole radius, real named destinations, and
    bounded candidate counts in dense regions — and sea/empty areas drop out for
