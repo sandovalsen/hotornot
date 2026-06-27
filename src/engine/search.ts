@@ -69,9 +69,12 @@ export async function runSearch(params: SearchParams): Promise<SearchResponse> {
   const candidates = selectCandidates(params.origin, params.radiusKm, places);
   const byCoord = new Map(candidates.map((p) => [coordKey(p.lat, p.lon), p]));
 
-  const forecasts = await fetchForecasts(
-    candidates.map((p) => ({ lat: p.lat, lon: p.lon })),
-  );
+  // Fetch the origin's own forecast alongside the candidates so we can tell the
+  // user when they're already in their ideal weather (no need to travel).
+  const forecasts = await fetchForecasts([
+    params.origin,
+    ...candidates.map((p) => ({ lat: p.lat, lon: p.lon })),
+  ]);
 
   const evaluated: SearchResult[] = [];
   for (const f of forecasts) {
@@ -79,16 +82,39 @@ export async function runSearch(params: SearchParams): Promise<SearchResponse> {
     if (place) evaluated.push(toResult(f, place, params));
   }
 
-  // The weather filters (when enabled) form the working pool: temperature
-  // matching and near-miss ranking both happen within the filtered places.
-  const passes = (r: SearchResult): boolean => {
-    const days = r.days.slice(0, FILTER_DAYS);
+  // Does a day pass the (enabled) weather filters? Only the near term counts.
+  const daysPass = (days: SearchResult['days']): boolean => {
+    const near = days.slice(0, FILTER_DAYS);
     return (
-      (!params.dryOnly || days.every((d) => d.precip < DRY_MAX_MM_PER_DAY)) &&
-      (!params.sunnyOnly || days.every((d) => d.cloud < SUNNY_MAX_CLOUD_PCT))
+      (!params.dryOnly || near.every((d) => d.precip < DRY_MAX_MM_PER_DAY)) &&
+      (!params.sunnyOnly || near.every((d) => d.cloud < SUNNY_MAX_CLOUD_PCT))
     );
   };
-  const pool = evaluated.filter(passes);
+
+  // Evaluate the origin itself.
+  const originFc = forecasts.find(
+    (f) => coordKey(f.location.lat, f.location.lon) === coordKey(params.origin.lat, params.origin.lon),
+  );
+  let originResult: SearchResult | null = null;
+  if (originFc) {
+    const avg = mean(originFc.days.map((d) => d.high));
+    const delta = bandDelta(avg, params.tempMin, params.tempMax);
+    originResult = {
+      location: params.origin,
+      name: '',
+      country: '',
+      distanceKm: 0,
+      avgDaytimeHigh: avg,
+      days: originFc.days,
+      inRange: delta === 0,
+      bandDelta: delta,
+    };
+  }
+  const originMatches = originResult !== null && originResult.inRange && daysPass(originResult.days);
+
+  // The weather filters (when enabled) form the working pool: temperature
+  // matching and near-miss ranking both happen within the filtered places.
+  const pool = evaluated.filter((r) => daysPass(r.days));
 
   const matches = pool
     .filter((r) => r.inRange)
@@ -103,5 +129,11 @@ export async function runSearch(params: SearchParams): Promise<SearchResponse> {
       .slice(0, MAX_RESULTS);
   }
 
-  return { matches, nearMisses, cellsEvaluated: evaluated.length };
+  return {
+    matches,
+    nearMisses,
+    cellsEvaluated: evaluated.length,
+    originMatches,
+    originResult,
+  };
 }

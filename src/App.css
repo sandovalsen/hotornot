@@ -266,6 +266,21 @@ button:disabled {
   margin-top: 1rem;
 }
 
+.here-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  background: #fff8e1;
+  border: 1px solid #f0d98c;
+  border-radius: 12px;
+  font-size: 0.95rem;
+}
+.here-banner strong {
+  font-size: 1.05rem;
+}
+
 .attribution {
   margin-top: 2rem;
   padding-top: 1rem;

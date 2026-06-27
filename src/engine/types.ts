@@ -74,4 +74,8 @@ export interface SearchResponse {
   nearMisses: SearchResult[];
   /** Number of grid cells evaluated — useful for diagnostics/UI. */
   cellsEvaluated: number;
+  /** True when the origin itself satisfies the temperature band and filters. */
+  originMatches: boolean;
+  /** The origin's own evaluation (null if its forecast couldn't be fetched). */
+  originResult: SearchResult | null;
 }

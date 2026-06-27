@@ -280,6 +280,16 @@ function App() {
 
       {status === 'done' && response && (
         <section className="results">
+          {response.originMatches && response.originResult && (
+            <div className="here-banner">
+              <strong>You're already there. ☀️</strong>
+              <span>
+                {originLabel || 'Where you are'} matches your weather right now
+                (avg high {response.originResult.avgDaytimeHigh.toFixed(1)}°C) — no
+                need to travel. Other options below if you'd like a change of scene.
+              </span>
+            </div>
+          )}
           {response.cellsEvaluated === 0 ? (
             <>
               <h2>No towns within {radiusKm} km</h2>
