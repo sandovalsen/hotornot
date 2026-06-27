@@ -228,6 +228,25 @@ button:disabled {
 .options-toggle:hover {
   border: none;
 }
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.active-filters-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.chip {
+  font-size: 0.8rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: #e7f0ff;
+  color: var(--accent);
+  border: 1px solid #c7ddff;
+}
+
 .options-panel {
   display: flex;
   flex-direction: column;

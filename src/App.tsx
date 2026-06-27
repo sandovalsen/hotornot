@@ -68,7 +68,7 @@ function App() {
   const [tempMin, setTempMin] = useState<number | ''>(15)
   const [tempMax, setTempMax] = useState<number | ''>(22)
   const [dryOnly, setDryOnly] = useState(true)
-  const [sunnyOnly, setSunnyOnly] = useState(true)
+  const [sunnyOnly, setSunnyOnly] = useState(false)
   const [showOptions, setShowOptions] = useState(false)
   const [geoOptions, setGeoOptions] = useState<GeocodeResult[]>([])
   const [status, setStatus] = useState<Status>('idle')
@@ -262,6 +262,14 @@ function App() {
               />
               Sunny only (not overcast)
             </label>
+          </div>
+        )}
+
+        {(dryOnly || sunnyOnly) && (
+          <div className="active-filters">
+            <span className="active-filters-label">Only showing:</span>
+            {dryOnly && <span className="chip">☔ Dry</span>}
+            {sunnyOnly && <span className="chip">☀ Sunny</span>}
           </div>
         )}
 
