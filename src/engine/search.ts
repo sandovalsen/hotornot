@@ -19,10 +19,10 @@ const DRY_MAX_MM_PER_DAY = 2;
 const SUNNY_MAX_CLOUD_PCT = 40;
 
 /**
- * The dry/sunny filters only consider the near term (today + tomorrow), not the
- * whole window. Near-term forecasts are more reliable and are what a camper acts
- * on, and it stops a distant day-3/4 storm from excluding otherwise-perfect
- * spots. Temperature still matches over the full window.
+ * All matching rules — temperature, dry, and sunny — consider only the near term
+ * (today + tomorrow). Near-term forecasts are more reliable and are what a camper
+ * acts on, and it stops a distant day-3/4 storm or cold snap from excluding
+ * otherwise-perfect spots. Later days are still fetched and shown for context.
  */
 const FILTER_DAYS = 2;
 
@@ -37,12 +37,12 @@ interface TempEval {
 }
 
 /**
- * Evaluate the window's daily highs against the band. A location is in range
- * only when EVERY day's high sits inside [tempMin, tempMax]. bandDelta is the
- * worst single-day breach (signed), used to rank/label near-misses.
+ * Evaluate the near-term (FILTER_DAYS) daily highs against the band. A location
+ * is in range only when EVERY near-term day's high sits inside [tempMin, tempMax].
+ * bandDelta is the worst single-day breach (signed), used to rank/label near-misses.
  */
 function evalHighs(days: CellForecast['days'], params: SearchParams): TempEval {
-  const highs = days.map((d) => d.high);
+  const highs = days.slice(0, FILTER_DAYS).map((d) => d.high);
   const highMin = Math.min(...highs);
   const highMax = Math.max(...highs);
   const belowAmt = Math.max(0, params.tempMin - highMin); // coldest day below min

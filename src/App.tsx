@@ -77,6 +77,7 @@ function App() {
   const [dryOnly, setDryOnly] = useState(true)
   const [sunnyOnly, setSunnyOnly] = useState(false)
   const [showOptions, setShowOptions] = useState(false)
+  const [showAbout, setShowAbout] = useState(false)
   const [geoOptions, setGeoOptions] = useState<GeocodeResult[]>([])
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
@@ -365,6 +366,62 @@ function App() {
           <p className="diag">{response.cellsEvaluated} towns checked</p>
         </section>
       )}
+
+      <section className="about-wrap">
+        <button
+          type="button"
+          className="about-toggle"
+          aria-expanded={showAbout}
+          onClick={() => setShowAbout((v) => !v)}
+        >
+          {showAbout ? '▾' : '▸'} How the search works
+        </button>
+        {showAbout && (
+          <div className="about">
+            <p>
+              Hotornot finds towns within driving distance whose weather matches
+              what you want, and sorts them by how close they are to you.
+            </p>
+            <h3>Where it looks</h3>
+            <p>
+              It divides your search radius into roughly 30&nbsp;km cells and picks
+              the most populous town in each. So every result is a real town you
+              can drive to — never an empty point in a field or out at sea — spread
+              evenly across the whole radius. Coverage is mainland Europe.
+            </p>
+            <h3>How each filter works</h3>
+            <ul>
+              <li>
+                <strong>Temperature</strong> — a town matches only if its daytime
+                high stays within your Min–Max range on <strong>both today and
+                tomorrow</strong>. (Not an average, so a too-hot or too-cold day
+                won't sneak through.)
+              </li>
+              <li>
+                <strong>Dry</strong> (optional) — today and tomorrow must each stay
+                under about 2&nbsp;mm of rain.
+              </li>
+              <li>
+                <strong>Sunny</strong> (optional) — today and tomorrow must each
+                stay under about 40% average cloud cover.
+              </li>
+            </ul>
+            <h3>Why today and tomorrow?</h3>
+            <p>
+              Near-term forecasts are the reliable ones, and they're what you act
+              on for a short trip. The next couple of days are still shown on each
+              card for context, but they don't affect matching.
+            </p>
+            <h3>The results</h3>
+            <p>
+              Closest matches come first. If nothing matches, you'll see the
+              closest near-misses instead (with how far off they are), and you can
+              widen the radius. If your own location already matches, it says so up
+              top — no need to travel.
+            </p>
+          </div>
+        )}
+      </section>
 
       <footer className="attribution">
         Weather by{' '}
