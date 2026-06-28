@@ -55,14 +55,17 @@ export interface SearchResult {
   country: string;
   /** Straight-line distance from the user's origin (km) — the primary sort key. */
   distanceKm: number;
-  /** Mean daytime high over the window (°C) — the value matched against the band. */
-  avgDaytimeHigh: number;
+  /** Lowest daytime high across the window (°C). */
+  highMin: number;
+  /** Highest daytime high across the window (°C). */
+  highMax: number;
   days: DayForecast[];
-  /** True for in-range matches, false for near-misses. */
+  /** True when EVERY day's daytime high falls within the band. */
   inRange: boolean;
   /**
-   * Signed °C distance from the desired band:
-   * 0 when in range, negative when colder than tempMin, positive when hotter than tempMax.
+   * Signed °C of the worst single-day breach (for near-miss ranking/display):
+   * 0 when in range, positive when the hottest day is above tempMax, negative
+   * when the coldest day is below tempMin.
    */
   bandDelta: number;
 }

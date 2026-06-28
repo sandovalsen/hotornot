@@ -27,6 +27,13 @@ function formatDay(dateStr: string, index: number): string {
   })
 }
 
+// Daytime-high range label, e.g. "21–24°C" (or "22°C" when flat).
+function highLabel(r: SearchResult): string {
+  const lo = Math.round(r.highMin)
+  const hi = Math.round(r.highMax)
+  return lo === hi ? `${lo}°C` : `${lo}–${hi}°C`
+}
+
 function ResultCard({ r }: { r: SearchResult }) {
   return (
     <li className="card">
@@ -35,7 +42,7 @@ function ResultCard({ r }: { r: SearchResult }) {
         <span className="dist">{Math.round(r.distanceKm)} km away</span>
       </div>
       <div className="card-sub">
-        <span className="avg">avg high {r.avgDaytimeHigh.toFixed(1)}°C</span>
+        <span className="avg">highs {highLabel(r)}</span>
         {!r.inRange && (
           <span className="delta">
             {r.bandDelta > 0 ? '+' : ''}
@@ -293,8 +300,8 @@ function App() {
               <strong>You're already there. ☀️</strong>
               <span>
                 {originLabel || 'Where you are'} matches your weather right now
-                (avg high {response.originResult.avgDaytimeHigh.toFixed(1)}°C) — no
-                need to travel. Other options below if you'd like a change of scene.
+                (daytime highs {highLabel(response.originResult)}) — no need to
+                travel. Other options below if you'd like a change of scene.
               </span>
             </div>
           )}

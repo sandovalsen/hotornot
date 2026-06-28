@@ -26,35 +26,48 @@ const SUNNY_MAX_CLOUD_PCT = 40;
  */
 const FILTER_DAYS = 2;
 
-const mean = (xs: number[]): number =>
-  xs.reduce((sum, x) => sum + x, 0) / xs.length;
-
-/**
- * Signed distance from the desired band:
- * 0 in range, negative below tempMin, positive above tempMax.
- */
-function bandDelta(value: number, min: number, max: number): number {
-  if (value < min) return value - min;
-  if (value > max) return value - max;
-  return 0;
-}
-
 const coordKey = (lat: number, lon: number): string =>
   `${lat.toFixed(4)},${lon.toFixed(4)}`;
 
+interface TempEval {
+  highMin: number;
+  highMax: number;
+  inRange: boolean;
+  bandDelta: number;
+}
+
+/**
+ * Evaluate the window's daily highs against the band. A location is in range
+ * only when EVERY day's high sits inside [tempMin, tempMax]. bandDelta is the
+ * worst single-day breach (signed), used to rank/label near-misses.
+ */
+function evalHighs(days: CellForecast['days'], params: SearchParams): TempEval {
+  const highs = days.map((d) => d.high);
+  const highMin = Math.min(...highs);
+  const highMax = Math.max(...highs);
+  const belowAmt = Math.max(0, params.tempMin - highMin); // coldest day below min
+  const aboveAmt = Math.max(0, highMax - params.tempMax); // hottest day above max
+  return {
+    highMin,
+    highMax,
+    inRange: belowAmt === 0 && aboveAmt === 0,
+    bandDelta: aboveAmt >= belowAmt ? aboveAmt : -belowAmt,
+  };
+}
+
 /** Build a display result by joining a forecast back to its town. */
 function toResult(forecast: CellForecast, place: Place, params: SearchParams): SearchResult {
-  const avgDaytimeHigh = mean(forecast.days.map((d) => d.high));
-  const delta = bandDelta(avgDaytimeHigh, params.tempMin, params.tempMax);
+  const t = evalHighs(forecast.days, params);
   return {
     location: { lat: place.lat, lon: place.lon },
     name: place.name,
     country: place.country,
     distanceKm: haversineKm(params.origin, place),
-    avgDaytimeHigh,
+    highMin: t.highMin,
+    highMax: t.highMax,
     days: forecast.days,
-    inRange: delta === 0,
-    bandDelta: delta,
+    inRange: t.inRange,
+    bandDelta: t.bandDelta,
   };
 }
 
@@ -97,17 +110,17 @@ export async function runSearch(params: SearchParams): Promise<SearchResponse> {
   );
   let originResult: SearchResult | null = null;
   if (originFc) {
-    const avg = mean(originFc.days.map((d) => d.high));
-    const delta = bandDelta(avg, params.tempMin, params.tempMax);
+    const t = evalHighs(originFc.days, params);
     originResult = {
       location: params.origin,
       name: '',
       country: '',
       distanceKm: 0,
-      avgDaytimeHigh: avg,
+      highMin: t.highMin,
+      highMax: t.highMax,
       days: originFc.days,
-      inRange: delta === 0,
-      bandDelta: delta,
+      inRange: t.inRange,
+      bandDelta: t.bandDelta,
     };
   }
   const originMatches = originResult !== null && originResult.inRange && daysPass(originResult.days);
