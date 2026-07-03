@@ -402,8 +402,9 @@ function App() {
                 under about 2&nbsp;mm of rain.
               </li>
               <li>
-                <strong>Sunny</strong> (optional) — today and tomorrow must each
-                stay under about 40% average cloud cover.
+                <strong>Sunny</strong> (optional) — on today and tomorrow, at
+                least about 40% of the daylight hours must be sunshine (so it
+                won't be entirely overcast).
               </li>
             </ul>
             <h3>Why today and tomorrow?</h3>

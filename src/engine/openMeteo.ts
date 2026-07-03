@@ -17,15 +17,16 @@ const BATCH_SIZE = 100;
  * Open-Meteo's quota without serving stale data.
  */
 const CACHE_TTL_MS = 60 * 60 * 1000;
-// Bump the version suffix when the cached shape changes (v3 adds cloud cover).
-const CACHE_PREFIX = 'hotornot.cell.v3.';
+// Bump the version suffix when the cached shape changes (v4: sunshine fraction).
+const CACHE_PREFIX = 'hotornot.cell.v4.';
 
 interface OpenMeteoDaily {
   time: string[];
   temperature_2m_max: number[];
   temperature_2m_min: number[];
   precipitation_sum: number[];
-  cloud_cover_mean: number[];
+  sunshine_duration: number[];
+  daylight_duration: number[];
 }
 
 interface OpenMeteoEntry {
@@ -71,7 +72,10 @@ function toDays(daily: OpenMeteoDaily): DayForecast[] {
     high: daily.temperature_2m_max[i],
     low: daily.temperature_2m_min[i],
     precip: daily.precipitation_sum[i],
-    cloud: daily.cloud_cover_mean[i],
+    sun:
+      daily.daylight_duration[i] > 0
+        ? Math.round((daily.sunshine_duration[i] / daily.daylight_duration[i]) * 100)
+        : 0,
   }));
 }
 
@@ -92,7 +96,7 @@ async function fetchBatch(
   const params = new URLSearchParams({
     latitude: cells.map((c) => c.lat).join(','),
     longitude: cells.map((c) => c.lon).join(','),
-    daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,cloud_cover_mean',
+    daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,sunshine_duration,daylight_duration',
     forecast_days: String(FORECAST_DAYS),
     timezone: 'auto',
   });

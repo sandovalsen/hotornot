@@ -16,8 +16,8 @@ export interface DayForecast {
   low: number;
   /** Total precipitation (mm). */
   precip: number;
-  /** Mean cloud cover (%). */
-  cloud: number;
+  /** Share of daylight that is sunshine (%). */
+  sun: number;
 }
 
 /** Forecast for one grid cell over the now+3 window. */

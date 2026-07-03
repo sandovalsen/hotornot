@@ -15,8 +15,8 @@ const MAX_RESULTS = 20;
 /** A day counts as dry below this much precipitation (mm). Tunable. */
 const DRY_MAX_MM_PER_DAY = 2;
 
-/** A day counts as sunny below this mean cloud cover (%). Tunable. */
-const SUNNY_MAX_CLOUD_PCT = 40;
+/** A day counts as sunny when at least this share of daylight is sunshine (%). Tunable. */
+const SUNNY_MIN_SUN_PCT = 40;
 
 /**
  * All matching rules — temperature, dry, and sunny — consider only the near term
@@ -100,7 +100,7 @@ export async function runSearch(params: SearchParams): Promise<SearchResponse> {
     const near = days.slice(0, FILTER_DAYS);
     return (
       (!params.dryOnly || near.every((d) => d.precip < DRY_MAX_MM_PER_DAY)) &&
-      (!params.sunnyOnly || near.every((d) => d.cloud < SUNNY_MAX_CLOUD_PCT))
+      (!params.sunnyOnly || near.every((d) => d.sun >= SUNNY_MIN_SUN_PCT))
     );
   };
 
